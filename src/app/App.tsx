@@ -3565,7 +3565,7 @@ function GiftsContent() {
 
 // ─── Love Notes ───────────────────────────────────────────────────────────────
 
-function LoveNotesContent({ guest }: { guest: GuestRecord | null }) {
+function LoveNotesContent({ guest, formFirst = false }: { guest: GuestRecord | null; formFirst?: boolean }) {
   const [notes, setNotes] = useState<LoveNote[]>([]);
   const [form, setForm] = useState({ name: guest?.displayName ?? "", note: "" });
   const [loading, setLoading] = useState(false);
@@ -3669,7 +3669,9 @@ function LoveNotesContent({ guest }: { guest: GuestRecord | null }) {
   const cardBg = (i: number) => (i % 3 === 0 ? "#FAF6EE" : i % 3 === 1 ? "#F5EFE2" : "#F0EBD8");
 
   return (
-    <div className="max-w-2xl mx-auto">
+    // formFirst (acceso directo del botón "+"): el formulario va primero y el
+    // muro de notas debajo, para escribir sin tener que desplazarse.
+    <div className={formFirst ? "max-w-2xl mx-auto flex flex-col" : "max-w-2xl mx-auto"}>
       <Ornament />
       <p className="text-base leading-relaxed max-w-sm mx-auto mt-6 mb-10 text-center" style={{ fontFamily: SANS, color: TAN, fontWeight: 300 }}>
         Déjanos una nota de tu corazón. La leeremos en nuestro matrimonio y guardaremos para siempre.
@@ -3679,8 +3681,8 @@ function LoveNotesContent({ guest }: { guest: GuestRecord | null }) {
       {notes.length > 0 && (
         <div
           ref={scrollerRef}
-          className="gallery-scroller flex gap-4 overflow-x-auto pb-2 mb-10"
-          style={{ scrollbarWidth: "none" }}
+          className={formFirst ? "gallery-scroller flex gap-4 overflow-x-auto pb-2 mt-12" : "gallery-scroller flex gap-4 overflow-x-auto pb-2 mb-10"}
+          style={{ scrollbarWidth: "none", order: formFirst ? 1 : undefined }}
           onMouseEnter={pauseAutoScroll}
           onMouseLeave={scheduleResume}
           onTouchStart={pauseAutoScroll}
@@ -5457,7 +5459,9 @@ function QuickUploadFab({ guest, guestName }: { guest: GuestRecord | null; guest
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [feedback, setFeedback] = useState<"success" | "error" | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  useBodyScrollLock(notesOpen);
 
   const uploadPhotos = async (files: File[]) => {
     if (!supabase || files.length === 0) return;
@@ -5543,6 +5547,20 @@ function QuickUploadFab({ guest, guestName }: { guest: GuestRecord | null; guest
               </span>
             </motion.a>
           )}
+          {open && supabaseReady && (
+            <motion.button key="mensaje"
+              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}
+              transition={{ delay: 0.08 }}
+              onClick={() => { hapticTap(); setOpen(false); setNotesOpen(true); }}
+              className="flex items-center gap-2.5 pl-3 pr-4 py-2.5 rounded-full"
+              style={{ background: CREAM, boxShadow: "0 6px 20px rgba(0,0,0,0.18)" }}>
+              <PenLine style={{ width: 17, height: 17, color: GOLD }} />
+              <span className="text-left">
+                <span className="block text-sm" style={{ fontFamily: SANS, color: BROWN, fontWeight: 600 }}>Déjanos un mensaje</span>
+                <span className="block text-[10px]" style={{ fontFamily: SANS, color: TAN }}>Unas palabras de tu corazón para nosotros</span>
+              </span>
+            </motion.button>
+          )}
         </AnimatePresence>
 
         {!open && !progress && (
@@ -5557,7 +5575,7 @@ function QuickUploadFab({ guest, guestName }: { guest: GuestRecord | null; guest
               <Camera style={{ width: 13, height: 13, color: CREAM }} strokeWidth={1.8} />
             </span>
             <span className="text-[10px] uppercase" style={{ fontFamily: SANS, color: BROWN, fontWeight: 600, letterSpacing: "0.14em" }}>
-              Sube tus fotos <span style={{ fontFamily: SERIF, fontStyle: "italic", textTransform: "none", letterSpacing: 0, color: GOLD_DARK, fontWeight: 400, fontSize: 12 }}>&amp;</span> videos
+              Fotos, videos <span style={{ fontFamily: SERIF, fontStyle: "italic", textTransform: "none", letterSpacing: 0, color: GOLD_DARK, fontWeight: 400, fontSize: 12 }}>&amp;</span> mensajes
             </span>
           </button>
         )}
@@ -5599,6 +5617,40 @@ function QuickUploadFab({ guest, guestName }: { guest: GuestRecord | null; guest
       </div>
 
       {feedback && <UploadFeedbackPopup kind={feedback} onClose={() => setFeedback(null)} />}
+
+      {/* Mensajes: el mismo muro de "Nota de Amor" de la invitación, en su propia ventana */}
+      <AnimatePresence>
+        {notesOpen && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[80] flex items-center justify-center p-4"
+            style={{ background: "rgba(20,14,6,0.82)" }}
+            onClick={() => setNotesOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-2xl max-h-[88vh] overflow-y-auto rounded-lg"
+              style={{ background: "#FFFBF2", boxShadow: "0 30px 80px rgba(0,0,0,0.4)" }}
+            >
+              <button onClick={() => setNotesOpen(false)} aria-label="Cerrar"
+                className="absolute top-4 right-4 z-10 w-9 h-9 rounded-full flex items-center justify-center"
+                style={{ background: "rgba(58,48,42,0.08)" }}>
+                <X style={{ width: 17, height: 17, color: BROWN }} />
+              </button>
+              <div className="pt-10 pb-12 px-6 sm:px-10 text-center">
+                <div className="w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-4"
+                  style={{ background: `linear-gradient(135deg, ${GOLD}, ${GOLD_DARK})` }}>
+                  <PenLine style={{ width: 20, height: 20, color: CREAM }} />
+                </div>
+                <h3 className="text-3xl mb-2" style={{ fontFamily: SERIF, color: BROWN, fontWeight: 400 }}>Déjanos tu mensaje</h3>
+                <LoveNotesContent guest={guest} formFirst />
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }
