@@ -7,7 +7,7 @@ import {
   ExternalLink, Heart, Star, Lock, Search, MessageCircle,
   Check, Users, PenLine, ChevronLeft, ChevronRight,
   Shirt, BookOpen, Images, Gift, Banknote, Music, Eye, EyeOff,
-  Home, DollarSign, MessageSquare, Plane, Hotel, Download, Car,
+  Home, DollarSign, MessageSquare, Plane, Hotel, Download, Car, Camera,
 } from "lucide-react";
 import { supabase, supabaseReady, GUEST_MEDIA_BUCKET, VIDEO_GREETINGS_BUCKET } from "./supabase";
 import { WeddingFinances } from "./WeddingFinances";
@@ -417,10 +417,31 @@ function CrossOrnament() {
 
 /** The couple's own mark — a small flat medallion echoing the envelope's wax
  *  seal, reused across the page as a signature rather than a generic divider. */
+/** Monograma I & D: iniciales en Playfair itálica, un "&" caligráfico entre
+ *  ellas y un pequeño filete con rombo debajo. Es SVG, así que se ve nítido a
+ *  cualquier tamaño (sello de cera, sellos pequeños, pie de página). */
+function Monogram({ color, accent = color, size = "100%" }: { color: string; accent?: string; size?: number | string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-label="Ingrid & Douglas" role="img" style={{ display: "block", overflow: "visible" }}>
+      <text x="26" y="63" textAnchor="middle" fill={color}
+        style={{ fontFamily: SERIF, fontStyle: "italic", fontWeight: 500, fontSize: 50 }}>I</text>
+      <text x="74" y="63" textAnchor="middle" fill={color}
+        style={{ fontFamily: SERIF, fontStyle: "italic", fontWeight: 500, fontSize: 50 }}>D</text>
+      <text x="50" y="59" textAnchor="middle" fill={accent}
+        style={{ fontFamily: SCRIPT, fontSize: 28 }}>&amp;</text>
+      <g stroke={accent} strokeWidth="1.4" strokeLinecap="round" fill="none" opacity="0.85">
+        <line x1="27" y1="75" x2="44" y2="75" />
+        <line x1="56" y1="75" x2="73" y2="75" />
+      </g>
+      <rect x="47" y="72" width="6" height="6" transform="rotate(45 50 75)" fill={accent} opacity="0.9" />
+    </svg>
+  );
+}
+
 function CoupleSeal({ size = 44 }: { size?: number }) {
   return (
     <div
-      className="mx-auto flex items-center justify-center select-none"
+      className="mx-auto flex items-center justify-center select-none relative"
       style={{
         width: size, height: size, borderRadius: "50%",
         background: `radial-gradient(circle at 36% 30%, #F3E9D3 0%, #E1D1AD 30%, #C7B48A 62%, #A6916C 100%)`,
@@ -428,8 +449,10 @@ function CoupleSeal({ size = 44 }: { size?: number }) {
         boxShadow: "0 3px 10px rgba(60,45,20,0.25), inset 0 1px 2px rgba(255,255,255,0.5), inset 0 -1px 3px rgba(0,0,0,0.25)",
       }}
     >
-      <span style={{ fontFamily: SERIF, fontStyle: "italic", color: "#5C4A32", fontSize: size * 0.34, letterSpacing: "0.02em" }}>
-        I&amp;D
+      {/* Filete interior, como el borde grabado de un sello */}
+      <span className="absolute rounded-full pointer-events-none" style={{ inset: size * 0.07, border: "1px solid rgba(92,74,50,0.28)" }} />
+      <span style={{ width: size * 0.78, height: size * 0.78, filter: "drop-shadow(0 1px 0 rgba(255,250,238,0.55))" }}>
+        <Monogram color="#4E3E2A" accent="#8A6A3A" />
       </span>
     </div>
   );
@@ -764,26 +787,12 @@ function WaxSeal({ cracked }: { cracked: boolean }) {
             boxShadow: "inset 0 2px 5px rgba(0,0,0,0.45), inset 0 -1px 3px rgba(250,242,222,0.15)",
           }}>
             {/* Embossed I&D monogram */}
-            <svg
-              width="100%" height="100%" viewBox="0 0 42 42"
-              style={{ position: "absolute", inset: 0, filter: "drop-shadow(0 1.5px 1.5px rgba(0,0,0,0.55)) drop-shadow(0 -0.5px 0.5px rgba(250,242,222,0.22))" }}
-            >
-              <text
-                x="21" y="27" textAnchor="middle"
-                style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, letterSpacing: "0.01em" }}
-                fill="rgba(255,251,242,0.9)"
-              >
-                I&amp;D
-              </text>
-              {/* Highlight ridge on monogram */}
-              <text
-                x="21" y="26" textAnchor="middle"
-                style={{ fontFamily: "'Playfair Display', serif", fontSize: 18, letterSpacing: "0.01em" }}
-                fill="rgba(255,253,248,0.35)"
-              >
-                I&amp;D
-              </text>
-            </svg>
+            <div style={{
+              position: "absolute", inset: 2,
+              filter: "drop-shadow(0 1.5px 1px rgba(0,0,0,0.5)) drop-shadow(0 -0.5px 0.5px rgba(255,248,230,0.3))",
+            }}>
+              <Monogram color="rgba(255,250,238,0.95)" accent="rgba(255,240,210,0.85)" />
+            </div>
           </div>
 
           {/* Specular hot-spot */}
@@ -5538,9 +5547,18 @@ function QuickUploadFab({ guest, guestName }: { guest: GuestRecord | null; guest
 
         {!open && !progress && (
           <button onClick={() => { hapticTap(); setOpen(true); }}
-            className="text-[11px] px-3 py-1.5 rounded-full whitespace-nowrap"
-            style={{ fontFamily: SANS, background: "rgba(250,246,238,0.95)", color: BROWN, fontWeight: 600, boxShadow: "0 4px 14px rgba(0,0,0,0.15)" }}>
-            Sube tus fotos y videos 📸
+            className="flex items-center gap-2 pl-1 pr-3.5 py-1 rounded-full whitespace-nowrap"
+            style={{
+              background: "rgba(250,246,238,0.96)", border: `1px solid rgba(196,168,130,0.55)`,
+              boxShadow: "0 4px 14px rgba(60,45,20,0.18)", backdropFilter: "blur(6px)",
+            }}>
+            <span className="w-6 h-6 rounded-full flex items-center justify-center"
+              style={{ background: `linear-gradient(135deg, ${GOLD}, ${GOLD_DARK})` }}>
+              <Camera style={{ width: 13, height: 13, color: CREAM }} strokeWidth={1.8} />
+            </span>
+            <span className="text-[10px] uppercase" style={{ fontFamily: SANS, color: BROWN, fontWeight: 600, letterSpacing: "0.14em" }}>
+              Sube tus fotos <span style={{ fontFamily: SERIF, fontStyle: "italic", textTransform: "none", letterSpacing: 0, color: GOLD_DARK, fontWeight: 400, fontSize: 12 }}>&amp;</span> videos
+            </span>
           </button>
         )}
         <div className="relative">
