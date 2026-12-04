@@ -5364,14 +5364,16 @@ function Footer({ onAdminClick }: { onAdminClick: () => void }) {
         A Dios sea la gloria. Con amor, los esperamos.
       </p>
 
-      {/* Hidden admin trigger — barely visible dot */}
+      {/* Entrada al panel de admin: discreta pero fácil de encontrar y tocar */}
       <button
         onClick={onAdminClick}
-        className="mt-12 w-2 h-2 rounded-full mx-auto block transition-all duration-300 hover:opacity-60"
-        style={{ background: "rgba(139,119,90,0.18)" }}
-        title=""
-        aria-label="Administración"
-      />
+        className="mt-12 mx-auto inline-flex items-center gap-1.5 px-4 py-2 text-[10px] tracking-[0.35em] uppercase transition-colors duration-300 hover:text-[#C4A882]"
+        style={{ fontFamily: SANS, color: "#8A7A64", border: "1px solid rgba(138,122,100,0.35)", borderRadius: 999 }}
+        aria-label="Acceder al panel de administración"
+      >
+        <Lock style={{ width: 11, height: 11 }} />
+        Acceder
+      </button>
     </footer>
   );
 }
