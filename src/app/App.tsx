@@ -10,6 +10,7 @@ import {
   Home, DollarSign, MessageSquare, Plane, Hotel, Download, Car,
 } from "lucide-react";
 import { supabase, supabaseReady, GUEST_MEDIA_BUCKET, VIDEO_GREETINGS_BUCKET } from "./supabase";
+import { WeddingFinances } from "./WeddingFinances";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -4948,6 +4949,9 @@ function AdminDashboard({ onClose }: { onClose: () => void }) {
           ))}
         </div>
 
+        {/* Contabilidad real de la boda (del Excel "Nuestra Boda soñada") */}
+        <WeddingFinances />
+
         {/* Costos e Ingresos — editable, con cálculo automático en vivo */}
         <div className="mb-8 p-5" style={{ background: CREAM, border: `1px solid rgba(196,168,130,0.25)`, borderRadius: 4 }}>
           <p className="text-[10px] tracking-widest uppercase mb-4 flex items-center gap-1.5" style={{ fontFamily: SANS, color: GOLD }}>
@@ -5432,6 +5436,155 @@ const CSS = `
 
 // ─── App ──────────────────────────────────────────────────────────────────────
 
+// ─── Botón "+" flotante para subir fotos/videos ──────────────────────────────
+// Siempre visible (abajo a la izquierda; la música está a la derecha). Fotos:
+// se suben directo al álbum compartido, varias a la vez, sin formularios.
+// Videos: van a la carpeta de Google Drive (sin límite de 50MB de Supabase).
+const VIDEOS_DRIVE_URL = "https://drive.google.com/drive/folders/1Ta0AZLwDVL2FrKrW6bEfqMsrH210KG8y?usp=sharing";
+const QUICK_UPLOAD_FOLDER = "Otros";
+
+function QuickUploadFab({ guest, guestName }: { guest: GuestRecord | null; guestName: string }) {
+  const [open, setOpen] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [feedback, setFeedback] = useState<"success" | "error" | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const uploadPhotos = async (files: File[]) => {
+    if (!supabase || files.length === 0) return;
+    const tooBig = files.filter((f) => f.size > MAX_UPLOAD_BYTES);
+    const ok = files.filter((f) => f.size <= MAX_UPLOAD_BYTES);
+    setWarning(tooBig.length ? tooBig.map(oversizeMessage).join("\n") : null);
+    if (ok.length === 0) return;
+    setOpen(false);
+    setProgress({ done: 0, total: ok.length });
+    let failed = false;
+    for (const [i, file] of ok.entries()) {
+      try {
+        const path = `${QUICK_UPLOAD_FOLDER}/${crypto.randomUUID()}-${file.name}`;
+        const { error: upErr } = await supabase.storage.from(GUEST_MEDIA_BUCKET).upload(path, file);
+        if (upErr) throw upErr;
+        const { data: urlData } = supabase.storage.from(GUEST_MEDIA_BUCKET).getPublicUrl(path);
+        const { data: inserted, error: insErr } = await supabase.from("guest_media").insert({
+          name: guest?.displayName || guestName.trim() || "Invitado",
+          folder: QUICK_UPLOAD_FOLDER,
+          url: urlData.publicUrl,
+          type: "photo",
+          likes: 0,
+          guest_id: guest?.id ?? null,
+        }).select().single();
+        if (insErr) throw insErr;
+        if (inserted) rememberMine(MY_MEDIA_KEY, inserted.id);
+      } catch (err) {
+        console.error(err);
+        failed = true;
+      }
+      setProgress({ done: i + 1, total: ok.length });
+    }
+    setProgress(null);
+    broadcastGuestMediaChanged();
+    setFeedback(failed ? "error" : "success");
+  };
+
+  return (
+    <>
+      <input
+        ref={inputRef} type="file" accept="image/*" multiple className="hidden"
+        onChange={(e) => { const fs = Array.from(e.target.files ?? []); e.target.value = ""; uploadPhotos(fs); }}
+      />
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[70]" style={{ background: "rgba(20,14,6,0.35)" }}
+            onClick={() => setOpen(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      <div className="fixed z-[71] flex flex-col items-start gap-2"
+        style={{ bottom: "calc(1.25rem + env(safe-area-inset-bottom))", left: "calc(1.25rem + env(safe-area-inset-left))" }}>
+        <AnimatePresence>
+          {open && supabaseReady && (
+            <motion.button key="fotos"
+              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}
+              onClick={() => { hapticTap(); inputRef.current?.click(); }}
+              className="flex items-center gap-2.5 pl-3 pr-4 py-2.5 rounded-full"
+              style={{ background: CREAM, boxShadow: "0 6px 20px rgba(0,0,0,0.18)" }}>
+              <Images style={{ width: 17, height: 17, color: GOLD }} />
+              <span className="text-left">
+                <span className="block text-sm" style={{ fontFamily: SANS, color: BROWN, fontWeight: 600 }}>Subir fotos</span>
+                <span className="block text-[10px]" style={{ fontFamily: SANS, color: TAN }}>Puedes elegir varias a la vez</span>
+              </span>
+            </motion.button>
+          )}
+          {open && (
+            <motion.a key="videos"
+              href={VIDEOS_DRIVE_URL} target="_blank" rel="noopener noreferrer"
+              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}
+              transition={{ delay: 0.04 }}
+              onClick={() => { hapticTap(); setOpen(false); }}
+              className="flex items-center gap-2.5 pl-3 pr-4 py-2.5 rounded-full"
+              style={{ background: CREAM, boxShadow: "0 6px 20px rgba(0,0,0,0.18)" }}>
+              <Video style={{ width: 17, height: 17, color: GOLD }} />
+              <span className="text-left">
+                <span className="block text-sm" style={{ fontFamily: SANS, color: BROWN, fontWeight: 600 }}>Subir videos</span>
+                <span className="block text-[10px]" style={{ fontFamily: SANS, color: TAN }}>Se abre Google Drive → “Nuevo” → “Subir archivo”</span>
+              </span>
+            </motion.a>
+          )}
+        </AnimatePresence>
+
+        {!open && !progress && (
+          <button onClick={() => { hapticTap(); setOpen(true); }}
+            className="text-[11px] px-3 py-1.5 rounded-full whitespace-nowrap"
+            style={{ fontFamily: SANS, background: "rgba(250,246,238,0.95)", color: BROWN, fontWeight: 600, boxShadow: "0 4px 14px rgba(0,0,0,0.15)" }}>
+            Sube tus fotos y videos 📸
+          </button>
+        )}
+        <div className="relative">
+        {!open && !progress && [0, 1.1].map((delay) => (
+          <motion.span key={delay} className="absolute left-0 top-0 w-14 h-14 rounded-full pointer-events-none"
+            style={{ border: `2px solid ${GOLD}` }}
+            animate={{ scale: [1, 1.6], opacity: [0.6, 0] }}
+            transition={{ duration: 2.2, repeat: Infinity, ease: "easeOut", delay }} />
+        ))}
+        <motion.button
+          onClick={() => { hapticTap(); setWarning(null); if (!progress) setOpen((v) => !v); }}
+          whileTap={{ scale: 0.92 }}
+          aria-label={open ? "Cerrar" : "Subir fotos o videos"}
+          className="w-14 h-14 rounded-full flex items-center justify-center"
+          style={{ background: `linear-gradient(135deg, ${GOLD}, ${GOLD_DARK})`, boxShadow: "0 8px 24px rgba(168,136,106,0.5)" }}
+        >
+          {progress ? (
+            <span className="text-[11px] tabular-nums" style={{ fontFamily: SANS, color: CREAM, fontWeight: 600 }}>{progress.done}/{progress.total}</span>
+          ) : (
+            <motion.span animate={{ rotate: open ? 45 : 0 }} className="flex">
+              <Plus style={{ width: 26, height: 26, color: CREAM }} />
+            </motion.span>
+          )}
+        </motion.button>
+        </div>
+
+        {progress && (
+          <p className="text-[11px] px-3 py-1 rounded-full" style={{ fontFamily: SANS, background: CREAM, color: BROWN, boxShadow: "0 4px 14px rgba(0,0,0,0.15)" }}>
+            Subiendo {progress.done + 1 > progress.total ? progress.total : progress.done + 1} de {progress.total}…
+          </p>
+        )}
+        {warning && !progress && (
+          <p className="text-[11px] px-3 py-2 max-w-[260px] whitespace-pre-line" style={{ fontFamily: SANS, background: CREAM, color: "#C47050", borderRadius: 8, boxShadow: "0 4px 14px rgba(0,0,0,0.15)" }}
+            onClick={() => setWarning(null)}>
+            {warning}
+          </p>
+        )}
+      </div>
+
+      {feedback && <UploadFeedbackPopup kind={feedback} onClose={() => setFeedback(null)} />}
+    </>
+  );
+}
+
 export default function App() {
   const [opened, setOpened]     = useState(false);
   const [admin, setAdmin]       = useState(false);
@@ -5556,6 +5709,9 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Botón "+" flotante: por encima de TODA la invitación, incluidas las ventanas de cada sección */}
+      {opened && !admin && <QuickUploadFab guest={guest} guestName={guestName} />}
 
       <AnimatePresence>
         {admin && (
