@@ -28,6 +28,7 @@ const SOFT = "#FAF8F3";
 
 const cop = (n: number) =>
   new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 }).format(n);
+const miles = (n: number) => n.toLocaleString("es-CO");
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 // ── 1. Pagos ya hechos (hoja CUENTAS) ────────────────────────────────────────
@@ -140,18 +141,27 @@ const NOCHES_HOTEL = [
   { noche: "Noche 2", costoHotel: 4_500_000, porPersona: 175_000 },
   { noche: "Noche 3", costoHotel: 4_000_000, porPersona: 160_000 },
 ];
-const TRES_NOCHES = [
-  "Mamá Ingrid", "Papá Ingrid", "Mamá Duglas", "Sebas", "Manu", "Mariana", "Hermana Lina", "Joseph", "Natalia",
-  "Sneider", "Hermana Vivi + Amaia", "Mat", "Joha W", "Brian", "Thiago", "Viviana", "David", "Madrina Sonia",
-  "Alberto", "Paola Andrea", "Juan David", "Ingrid", "Duglas",
+// Mismo orden de la tabla "Invitado / Noche 1 / Noche 2 / Noche 3 / Total / Pago"
+// del Excel. "3" = las 3 noches, "12" = noches 1 y 2, "3s" = solo la noche 3.
+const APORTES_EXCEL: [string, "3" | "12" | "3s"][] = [
+  ["Mamá Ingrid", "3"], ["Papá Ingrid", "3"], ["Mamá Duglas", "3"], ["Sebas", "3"], ["Manu", "3"],
+  ["Mariana", "3"], ["Hermana Lina", "3"], ["Joseph", "3"], ["Natalia", "3"], ["Sneider", "3"],
+  ["Hermana Vivi + Amaia", "3"], ["Mat", "3"], ["Joha W", "3"], ["Brian", "3"], ["Thiago", "3"],
+  ["Viviana", "3"], ["David", "3"], ["Angie", "12"], ["Daniel", "12"], ["Juli + Santi", "12"],
+  ["Madrina Sonia", "3"], ["Alberto", "3"], ["Paola Andrea", "3"], ["Juan David", "3"], ["Pastor", "12"],
+  ["Ingrid", "3"], ["Duglas", "3"], ["Tati + Anto", "3s"], ["Sergio", "3s"],
 ];
-const DOS_NOCHES = ["Angie", "Daniel", "Juli + Santi", "Pastor"]; // noches 1 y 2
-const SOLO_NOCHE_3 = ["Tati + Anto", "Sergio"];
-const APORTES = [
-  ...TRES_NOCHES.map((nombre) => ({ nombre, noches: [true, true, true] })),
-  ...DOS_NOCHES.map((nombre) => ({ nombre, noches: [true, true, false] })),
-  ...SOLO_NOCHE_3.map((nombre) => ({ nombre, noches: [false, false, true] })),
-].map((p) => ({ ...p, total: sum(p.noches.map((on, i) => (on ? NOCHES_HOTEL[i].porPersona : 0))) }));
+const APORTES = APORTES_EXCEL.map(([nombre, tipo]) => {
+  const noches = tipo === "3" ? [true, true, true] : tipo === "12" ? [true, true, false] : [false, false, true];
+  const valores = noches.map((on, i) => (on ? NOCHES_HOTEL[i].porPersona : 0));
+  return { nombre, noches, valores, total: sum(valores), pagado: true };
+});
+// Cuadre de cada noche: lo que se recoge de los invitados contra lo que cobra el hotel.
+const CUADRE_NOCHES = NOCHES_HOTEL.map((n, i) => {
+  const personas = APORTES.filter((a) => a.noches[i]).length;
+  const recogido = sum(APORTES.map((a) => a.valores[i]));
+  return { ...n, personas, recogido, diferencia: recogido - n.costoHotel };
+});
 
 const HABITACIONES: { hab: string; cupo: number; quienes: string[] }[] = [
   { hab: "101", cupo: 4, quienes: ["Madrina Sonia", "Alberto", "Paola Andrea", "Juan David"] },
@@ -593,18 +603,52 @@ export function WeddingFinances() {
           ))}
           <Row left="Costo del hotel (3 noches)" right={cop(HOTEL_TOTAL)} strong />
         </SubGroup>
-        <SubGroup title="Aporte de cada persona" Icon={Check} summary={`${APORTES.length} aportes · ${cop(APORTES_TOTAL)} · todos pagados`}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6">
-            {APORTES.map((a) => (
-              <Row
-                key={a.nombre}
-                left={<span className="flex items-center gap-1.5"><Check style={{ width: 12, height: 12, color: GREEN }} />{a.nombre}</span>}
-                sub={a.noches.every(Boolean) ? "3 noches" : a.noches[2] ? "Solo noche 3" : "Noches 1 y 2"}
-                right={cop(a.total)}
-              />
-            ))}
+        <SubGroup title="Aporte de cada persona, noche por noche" Icon={Check} summary={`${APORTES.length} aportes · ${cop(APORTES_TOTAL)} · todos pagados`}>
+          <p className="text-[11px] mb-1" style={{ fontFamily: SANS, color: TAN }}>Valores en pesos · N1, N2, N3 = noche 1, 2 y 3 · <Check style={{ width: 10, height: 10, color: GREEN, display: "inline" }} /> = ya pagó</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-[10.5px] sm:text-xs tabular-nums" style={{ fontFamily: SANS, color: BROWN, borderCollapse: "collapse" }}>
+              <thead>
+                <tr style={{ color: TAN, borderBottom: `1px solid ${BORDER}` }}>
+                  <th className="text-left font-semibold py-1.5 px-0.5">Invitado</th>
+                  {NOCHES_HOTEL.map((n, i) => <th key={n.noche} className="text-right font-semibold py-1.5 px-0.5">N{i + 1}</th>)}
+                  <th className="text-right font-semibold py-1.5 px-0.5">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {APORTES.map((a) => (
+                  <tr key={a.nombre} style={{ borderBottom: `1px solid ${BORDER}` }}>
+                    <td className="py-1.5 px-0.5">
+                      <span className="inline-flex items-start gap-1">
+                        {a.pagado && <Check aria-label="Pagó" style={{ width: 11, height: 11, color: GREEN, flexShrink: 0, marginTop: 2 }} />}
+                        {a.nombre}
+                      </span>
+                    </td>
+                    {a.valores.map((v, i) => (
+                      <td key={i} className="text-right py-1.5 px-0.5" style={{ color: v ? BROWN : "rgba(156,130,114,0.45)" }}>{v ? miles(v) : "—"}</td>
+                    ))}
+                    <td className="text-right py-1.5 px-0.5 font-semibold">{miles(a.total)}</td>
+                  </tr>
+                ))}
+                <tr style={{ color: GREEN_DARK, fontWeight: 700 }}>
+                  <td className="py-2 px-0.5">Total</td>
+                  {CUADRE_NOCHES.map((c) => <td key={c.noche} className="text-right py-2 px-0.5">{miles(c.recogido)}</td>)}
+                  <td className="text-right py-2 px-0.5">{miles(APORTES_TOTAL)}</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-          <Row left="Total de aportes (incluye a los novios)" right={cop(APORTES_TOTAL)} strong color={GREEN_DARK} />
+        </SubGroup>
+        <SubGroup title="Cuadre por noche" Icon={BedDouble} summary={`Recogido ${cop(APORTES_TOTAL)} · hotel ${cop(HOTEL_TOTAL)} · sobran ${cop(APORTES_TOTAL - HOTEL_TOTAL)}`}>
+          {CUADRE_NOCHES.map((c) => (
+            <Row
+              key={c.noche}
+              left={c.noche}
+              sub={`${c.personas} aportes × ${cop(c.porPersona)} = ${cop(c.recogido)} · hotel ${cop(c.costoHotel)}`}
+              right={c.diferencia === 0 ? "Cuadra exacto" : `${c.diferencia > 0 ? "Sobran" : "Faltan"} ${cop(Math.abs(c.diferencia))}`}
+              color={c.diferencia >= 0 ? GREEN_DARK : RUST}
+            />
+          ))}
+          <Row left="Sobrante total del hospedaje" right={cop(APORTES_TOTAL - HOTEL_TOTAL)} strong color={GREEN_DARK} />
         </SubGroup>
         <SubGroup title="Habitaciones" Icon={BedDouble} summary={`${HABITACIONES.length} habitaciones`}>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
