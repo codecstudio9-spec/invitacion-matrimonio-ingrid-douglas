@@ -4664,8 +4664,15 @@ function AdminDashboard({ onClose }: { onClose: () => void }) {
   const budgetFromLodging = config ? lodgingUsed * config.lodgingPricePerNight : 0;
   const budgetTotal = budgetFromGuests + budgetFromLodging;
 
+  // Lista final de la boda: 29 invitados (familia incluida, y los niños
+  // dentro de esos 29) + Ingrid y Douglas = 31 personas. Es un número fijo y
+  // no la suma de pases de Supabase (43), porque las tarjetas se enviaron con
+  // más pases de los que finalmente asisten.
+  const FINAL_GUESTS = 29;
+  const FINAL_TOTAL = FINAL_GUESTS + 2;
+
   const stats = {
-    total:     totalPasesInvitados,
+    total:     FINAL_TOTAL,
     confirmed: entries.filter((e) => e.attending).length,
     declined:  entries.filter((e) => !e.attending).length,
     notes:     notes.length,
@@ -4674,7 +4681,7 @@ function AdminDashboard({ onClose }: { onClose: () => void }) {
 
   const openGuestsListModal = () => {
     setListModal({
-      title: "Invitados totales",
+      title: `Invitaciones enviadas — ${guests.length} tarjetas, ${totalPasesInvitados} pases`,
       columns: [
         { key: "nombre", label: "Invitación" },
         { key: "lado", label: "Lado" },
@@ -4921,12 +4928,12 @@ function AdminDashboard({ onClose }: { onClose: () => void }) {
         {/* Stats — clic en cada tarjeta abre el detalle con exportar CSV */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-3">
           {[
-            { label: "Invitados totales",  value: stats.total,       Icon: Users, onClick: openGuestsListModal },
+            { label: "Invitados totales",  value: stats.total,       Icon: Users, onClick: openGuestsListModal, sub: `${FINAL_GUESTS} invitados + Ingrid y Douglas` },
             { label: "Confirmados Ingrid", value: confirmedIngrid,   Icon: Check, onClick: () => openConfirmedListModal("ingrid") },
             { label: "Confirmados Douglas",value: confirmedDouglas,  Icon: Check, onClick: () => openConfirmedListModal("douglas") },
             { label: "Inasistencias",      value: stats.declined,    Icon: X, onClick: openDeclinedListModal },
             { label: "Cupos hospedaje",    value: lodgingRemaining ?? "—", Icon: Home, onClick: openLodgingListModal },
-          ].map(({ label, value, Icon, onClick }) => (
+          ].map(({ label, value, Icon, onClick, sub }: { label: string; value: number | string; Icon: typeof Users; onClick: () => void; sub?: string }) => (
             <button
               key={label}
               onClick={onClick}
@@ -4936,6 +4943,7 @@ function AdminDashboard({ onClose }: { onClose: () => void }) {
               <Icon style={{ width: 15, height: 15, color: GOLD, marginBottom: 8 }} />
               <div className="text-3xl mb-0.5" style={{ fontFamily: SERIF, color: BROWN }}>{value}</div>
               <div className="text-[10px] tracking-widest uppercase" style={{ fontFamily: SANS, color: TAN }}>{label}</div>
+              {sub && <div className="text-[10px] mt-1 leading-snug" style={{ fontFamily: SANS, color: GOLD_DARK }}>{sub}</div>}
             </button>
           ))}
         </div>
